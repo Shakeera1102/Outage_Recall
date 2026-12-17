@@ -1,3 +1,5 @@
 venv/
 .env
 __pycache__/
+.retained_hashes.json
+*.db

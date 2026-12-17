@@ -5,6 +5,7 @@
     <meta charset="UTF-8" />
     <title>OutageRecall | Autonomous SRE Command Center</title>
     <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/dompurify@3.2.4/dist/purify.min.js"></script>
     <style>
         :root {
             --bg: #0b1120;
@@ -18,7 +19,7 @@
             --amber: #f59e0b;
         }
 
-        * {
+        *{
             box-sizing: border-box;
         }
 
@@ -456,10 +457,10 @@
                     <span style="font-size:11px; color:var(--muted);">Stateless baseline</span>
                 </div>
                 <div class="panel-body">
-                    <div id="match_banner"
+                    <!-- <div id="match_banner"
                         style="display:none; padding:10px 12px; border-radius:8px; margin-bottom:12px; font-size:12.5px; font-weight:600;">
-                    </div>
-                    <div id="evidence_pills" style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;"></div>
+                    </div> -->
+                    <!-- <div id="evidence_pills" style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;"></div> -->
                     <div id="stateless" class="md">Click "Simulate Live Outage Stream" or "Run Side-by-Side Diagnosis"
                         to compare.</div>
                 </div>
@@ -512,6 +513,22 @@
         </div>
     </div>
 
+    <div class="card" style="margin-top:16px;">
+        <h3 style="margin:0 0 6px; font-size:16px;">Debugging Lab (Stack Trace Analyzer)</h3>
+        <div class="sub" style="margin-bottom:8px;">Paste any Python, Java, Node.js, SQL, or Azure stack trace to rank
+            confirmed facts vs. hypotheses.</div>
+        <label>Language / Platform</label>
+        <input id="dbg_platform" value="auto" placeholder="python, java, nodejs, azure-sql, aks" />
+        <label>Stack Trace / Error Log</label>
+        <textarea id="dbg_trace" rows="4" placeholder="Paste full stack trace here..."></textarea>
+        <div class="actions">
+            <button class="primary" onclick="runDebugLab()">Analyze Stack Trace</button>
+            <button class="copy-btn" onclick="loadAnalytics()">Refresh Live SQLite Analytics</button>
+        </div>
+        <div id="dbg_output" class="md" style="margin-top:12px;"></div>
+        <div id="analytics_box" style="margin-top:12px; font-size:12.5px; color:var(--muted);"></div>
+    </div>
+
     <script>
         const PRESETS = {
             payments: { service: "payments-api", log: "HTTP 502 Bad Gateway spike after release v2.4.1. Latency > 10s, active SQL connections climbing." },
@@ -541,6 +558,29 @@
             await runDiagnose();
         }
 
+        async function runDebugLab() {
+            const out = document.getElementById("dbg_output");
+            out.textContent = "Analyzing stack trace...";
+            const res = await fetch("/debug/analyze", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    language_or_platform: document.getElementById("dbg_platform").value,
+                    stack_trace: document.getElementById("dbg_trace").value
+                })
+            });
+            const data = await res.json();
+            out.innerHTML = DOMPurify.sanitize(marked.parse(data.analysis || data.detail || "No output."));
+            loadAnalytics();
+        }
+
+        async function loadAnalytics() {
+            const box = document.getElementById("analytics_box");
+            const res = await fetch("/analytics");
+            const a = await res.json();
+            box.innerHTML = `<strong>Live SQLite Stats:</strong> ${a.total_diagnoses} diagnoses run • ${a.matched_diagnoses} memory matches (${a.match_rate_pct}%) • ${a.live_retained_incidents} live retained • ${a.debug_sessions} debug sessions`;
+        }
+
         async function runDiagnose() {
             const statelessEl = document.getElementById("stateless");
             const memoryEl = document.getElementById("memory");
@@ -566,8 +606,8 @@
                 return;
             }
 
-            statelessEl.innerHTML = marked.parse(data.stateless_answer || "");
-            memoryEl.innerHTML = marked.parse(data.memory_answer || "");
+            statelessEl.innerHTML = DOMPurify.sanitize(marked.parse(data.stateless_answer || ""));
+            memoryEl.innerHTML = DOMPurify.sanitize(marked.parse(data.memory_answer || ""));
             document.getElementById("raw_memory").textContent = data.recalled_memory || "";
             const banner = document.getElementById("match_banner");
             const pills = document.getElementById("evidence_pills");
@@ -582,7 +622,7 @@
                 banner.style.border = "1px solid rgba(245,158,11,0.45)";
                 banner.style.color = "#fcd34d";
                 banner.textContent = `⚠ No prior post-mortem matched. Save this resolution below to teach Hindsight.`;
-                y
+                
             }
             const ids = (data.recalled_memory || "").match(/INC-\d{4}-\d{3}/g) || [];
             const uniqueIds = [...new Set(ids)];
