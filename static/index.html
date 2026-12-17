@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <title>OutageRecall | Autonomous SRE Command Center</title>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <style>
+        :root {
+            --bg: #0b1120;
+            --card: #111827;
+            --border: #1f2937;
+            --text: #f3f4f6;
+            --muted: #9ca3af;
+            --blue: #3b82f6;
+            --green: #10b981;
+            --red: #ef4444;
+            --amber: #f59e0b;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: system-ui, -apple-system, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding: 20px 24px 40px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        /* Header */
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        h1 {
+            margin: 0;
+            font-size: 26px;
+            letter-spacing: -0.5px;
+        }
+
+        .sub {
+            color: var(--muted);
+            font-size: 13px;
+            margin-top: 3px;
+        }
+
+        .live-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(16, 185, 129, 0.12);
+            color: var(--green);
+            border: 1px solid rgba(16, 185, 129, 0.35);
+            padding: 6px 12px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 700;
+        }
+
+        .dot {
+            width: 8px;
+            height: 8px;
+            background: var(--green);
+            border-radius: 50%;
+            animation: pulse 1.5s infinite;
+        }
+
+        @keyframes pulse {
+
+            0%,
+            100% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0.3;
+            }
+        }
+
+        /* Metrics */
+        .metrics {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+
+        .metric {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 12px 16px;
+        }
+
+        .metric .label {
+            font-size: 11px;
+            color: var(--muted);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .metric .value {
+            font-size: 20px;
+            font-weight: 700;
+            margin-top: 4px;
+        }
+
+        /* Cards & Controls */
+        .card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 16px 18px;
+            margin-bottom: 16px;
+        }
+
+        .presets {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-bottom: 10px;
+        }
+
+        .preset-btn {
+            background: #1e293b;
+            color: #cbd5e1;
+            border: 1px solid #334155;
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-size: 12px;
+            cursor: pointer;
+        }
+
+        .preset-btn:hover {
+            border-color: var(--blue);
+            color: #fff;
+        }
+
+        label {
+            display: block;
+            font-size: 11px;
+            color: var(--muted);
+            margin: 8px 0 4px;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+        }
+
+        input,
+        textarea {
+            width: 100%;
+            background: #0f172a;
+            color: #f8fafc;
+            border: 1px solid #334155;
+            border-radius: 8px;
+            padding: 9px 10px;
+            font-size: 13.5px;
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        }
+
+        .actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 12px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        button.primary {
+            background: var(--blue);
+            color: white;
+            border: none;
+            padding: 9px 16px;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        button.primary:hover {
+            background: #2563eb;
+        }
+
+        button.stream {
+            background: var(--amber);
+            color: #0b1120;
+            border: none;
+            padding: 9px 16px;
+            border-radius: 8px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        button.save {
+            background: var(--green);
+            color: #0b1120;
+            border: none;
+            padding: 9px 16px;
+            border-radius: 8px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        button.copy-btn {
+            background: #1e293b;
+            color: #e2e8f0;
+            border: 1px solid #334155;
+            padding: 4px 10px;
+            border-radius: 6px;
+            font-size: 11px;
+            cursor: pointer;
+        }
+
+        button.copy-btn:hover {
+            border-color: var(--green);
+            color: #fff;
+        }
+
+        /* Split Grid — fixed height + independent scrollbars */
+        .grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+            align-items: start;
+        }
+
+        .panel {
+            background: var(--card);
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            height: 540px;
+            overflow: hidden;
+        }
+
+        .panel.memory {
+            border-color: var(--green);
+            box-shadow: 0 0 0 1px rgba(16, 185, 129, 0.2);
+        }
+
+        .panel-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 16px;
+            border-bottom: 1px solid var(--border);
+            background: rgba(15, 23, 42, 0.7);
+            flex-shrink: 0;
+        }
+
+        .panel-body {
+            padding: 14px 16px;
+            overflow-y: auto;
+            overflow-x: auto;
+            flex: 1;
+        }
+
+        /* Sleek Custom Scrollbars */
+        .panel-body::-webkit-scrollbar,
+        pre::-webkit-scrollbar {
+            width: 7px;
+            height: 7px;
+        }
+
+        .panel-body::-webkit-scrollbar-track,
+        pre::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+
+        .panel-body::-webkit-scrollbar-thumb,
+        pre::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 4px;
+        }
+
+        .panel-body::-webkit-scrollbar-thumb:hover {
+            background: #475569;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 3px 10px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.4px;
+        }
+
+        .badge.gray {
+            background: #334155;
+            color: #e2e8f0;
+        }
+
+        .badge.green {
+            background: #059669;
+            color: #ffffff;
+        }
+
+        /* Markdown Styling */
+        .md {
+            font-size: 13.5px;
+            line-height: 1.55;
+        }
+
+        .md h1,
+        .md h2,
+        .md h3 {
+            margin: 12px 0 6px;
+            font-size: 15px;
+            color: #f8fafc;
+        }
+
+        .md table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 10px 0;
+            font-size: 12.5px;
+            display: block;
+            overflow-x: auto;
+        }
+
+        .md th,
+        .md td {
+            border: 1px solid #334155;
+            padding: 7px 9px;
+            text-align: left;
+        }
+
+        .md th {
+            background: #1e293b;
+            color: var(--amber);
+            white-space: nowrap;
+        }
+
+        .md code {
+            background: #0f172a;
+            padding: 2px 5px;
+            border-radius: 4px;
+            font-size: 12px;
+            color: #38bdf8;
+        }
+
+        .md pre {
+            background: #0f172a;
+            border: 1px solid #334155;
+            padding: 10px;
+            border-radius: 8px;
+            overflow-x: auto;
+        }
+
+        .md pre code {
+            background: none;
+            padding: 0;
+            color: #e2e8f0;
+        }
+
+        details {
+            margin-top: 14px;
+            color: var(--muted);
+            font-size: 12px;
+            border-top: 1px solid var(--border);
+            padding-top: 10px;
+        }
+
+        .raw-box {
+            margin-top: 8px;
+            white-space: pre-wrap;
+            font-family: ui-monospace, monospace;
+            font-size: 11.5px;
+            background: #0f172a;
+            padding: 10px;
+            border-radius: 8px;
+            border: 1px solid #1e293b;
+            overflow-x: auto;
+        }
+
+        @media (max-width: 900px) {
+
+            .grid,
+            .metrics {
+                grid-template-columns: 1fr;
+            }
+
+            .panel {
+                height: 420px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <div class="header">
+            <div>
+                <h1>OutageRecall</h1>
+                <div class="sub">Autonomous SRE Incident Response Copilot • Persistent Memory powered by Hindsight</div>
+            </div>
+            <div class="live-pill"><span class="dot"></span> HINDSIGHT MEMORY CONNECTED</div>
+        </div>
+
+        <div class="metrics">
+            <div class="metric">
+                <div class="label">Past Incidents Indexed</div>
+                <div class="value" id="m_count">6+ Azure Post-Mortems</div>
+            </div>
+            <div class="metric">
+                <div class="label">Failed Fixes Blocked</div>
+                <div class="value" style="color:var(--red);" id="m_blocked">Ready</div>
+            </div>
+            <div class="metric">
+                <div class="label">Target MTTR Reduction</div>
+                <div class="value" style="color:var(--green);">~70% Faster</div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="presets">
+                <button class="preset-btn" onclick="loadPreset('payments')">1: payments-api (502)</button>
+                <button class="preset-btn" onclick="loadPreset('auth')">2: auth-gateway (401)</button>
+                <button class="preset-btn" onclick="loadPreset('oom')">3: order-processor (OOM)</button>
+                <button class="preset-btn" onclick="loadPreset('redis')">4: checkout-web (Redis)</button>
+                <button class="preset-btn" onclick="loadPreset('smtp')">5: notification-worker (429)</button>
+                <button class="preset-btn" onclick="loadPreset('sql')">6: inventory-sync (1205)</button>
+                <button class="preset-btn" onclick="loadPreset('stripe')">7: Stripe Webhook (400)</button>
+                <button class="preset-btn" onclick="loadPreset('unknown')">8: Unseen Error Test</button>
+            </div>
+
+            <label>Service Name</label>
+            <input id="service" value="payments-api" />
+            <label>Incoming Live Alert / Error Log</label>
+            <textarea id="error_log"
+                rows="2">HTTP 502 Bad Gateway spike after release v2.4.1. Latency > 10s, active SQL connections climbing.</textarea>
+
+            <div class="actions">
+                <button class="stream" onclick="simulateLiveStream()">Simulate Live Outage Stream</button>
+                <button class="primary" onclick="runDiagnose()">Run Side-by-Side Diagnosis</button>
+            </div>
+        </div>
+
+        <div class="grid">
+            <div class="panel">
+                <div class="panel-header">
+                    <span class="badge gray">WITHOUT MEMORY (Generic AI)</span>
+                    <span style="font-size:11px; color:var(--muted);">Stateless baseline</span>
+                </div>
+                <div class="panel-body">
+                    <div id="match_banner"
+                        style="display:none; padding:10px 12px; border-radius:8px; margin-bottom:12px; font-size:12.5px; font-weight:600;">
+                    </div>
+                    <div id="evidence_pills" style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;"></div>
+                    <div id="stateless" class="md">Click "Simulate Live Outage Stream" or "Run Side-by-Side Diagnosis"
+                        to compare.</div>
+                </div>
+            </div>
+
+            <div class="panel memory">
+                <div class="panel-header">
+                    <span class="badge green">WITH HINDSIGHT MEMORY (OutageRecall)</span>
+                    <button class="copy-btn" onclick="copyRunbook()">Copy Runbook</button>
+                </div>
+                <div class="panel-body">
+                    <div id="match_banner"
+                        style="display:none; padding:10px 12px; border-radius:8px; margin-bottom:12px; font-size:12.5px; font-weight:600;">
+                    </div>
+                    <div id="evidence_pills" style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;"></div>
+                    <div id="memory" class="md">Recalled root causes, blocked failed fixes, and exact runbooks will
+                        appear here.</div>
+                    <details>
+                        <summary>View Raw Recalled Hindsight Context</summary>
+                        <div id="raw_memory" class="raw-box"></div>
+                    </details>
+                </div>
+            </div>
+        </div>
+
+        <div class="card" style="margin-top:16px;">
+            <h3 style="margin:0 0 6px; font-size:16px;">Teach OutageRecall a New Incident (Live Retain)</h3>
+            <div class="sub" style="margin-bottom:8px;">Saves a new post-mortem directly into your Hindsight memory bank
+                so future alerts recall it immediately.</div>
+            <div class="grid" style="gap:12px;">
+                <div>
+                    <label>Incident ID</label>
+                    <input id="fb_id" value="INC-2026-201" />
+                </div>
+                <div>
+                    <label>Service</label>
+                    <input id="fb_service" value="payments-api" />
+                </div>
+            </div>
+            <label>Symptom</label>
+            <input id="fb_symptom" value="Stripe webhook signature verification 400 errors" />
+            <label>Failed Fix (Do NOT try)</label>
+            <input id="fb_failed" value="Disabling signature validation in middleware" />
+            <label>Winning Fix</label>
+            <input id="fb_winning" value="Rotate webhook signing secret in Azure Key Vault and restart payments-api" />
+            <div class="actions">
+                <button class="save" onclick="saveFeedback()">Save to Hindsight Memory</button>
+                <span id="fb_status" style="color:var(--green); font-weight:600; font-size:13px;"></span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const PRESETS = {
+            payments: { service: "payments-api", log: "HTTP 502 Bad Gateway spike after release v2.4.1. Latency > 10s, active SQL connections climbing." },
+            auth: { service: "auth-gateway", log: "Sudden 401 Unauthorized errors across all mobile clients after Managed Identity rotation." },
+            oom: { service: "order-processor", log: "AKS pods stuck in CrashLoopBackOff with exit code 137 (OOMKilled) while processing batch invoice PDFs." },
+            redis: { service: "checkout-web", log: "p99 latency jumped from 120ms to 8.4s during flash sale traffic on Azure Redis Cache." },
+            smtp: { service: "notification-worker", log: "Service Bus dead-letter queue grew to 40,000 messages; downstream SMTP returning HTTP 429." },
+            sql: { service: "inventory-sync", log: "Midnight batch job failed with Azure SQL deadlock victim Error 1205 on warehouse_stock." },
+            stripe: { service: "payments-api", log: "Stripe webhook signature verification 400 errors hitting /webhooks/stripe." },
+            unknown: { service: "analytics-export", log: "Parquet file export failing with Azure Blob Storage DNS resolution timeout on eastus2." }
+        };
+        let incidentCount = 7;
+
+        function loadPreset(key) {
+            document.getElementById("service").value = PRESETS[key].service;
+            document.getElementById("error_log").value = PRESETS[key].log;
+        }
+
+        async function simulateLiveStream() {
+            const box = document.getElementById("error_log");
+            const fullText = box.value;
+            box.value = "";
+            for (let i = 0; i < fullText.length; i++) {
+                box.value += fullText[i];
+                await new Promise(r => setTimeout(r, 15));
+            }
+            await runDiagnose();
+        }
+
+        async function runDiagnose() {
+            const statelessEl = document.getElementById("stateless");
+            const memoryEl = document.getElementById("memory");
+            const badgeEl = document.getElementById("m_blocked");
+            statelessEl.textContent = "Analyzing without memory...";
+            memoryEl.textContent = "Recalling past post-mortems from Hindsight...";
+            badgeEl.textContent = "Scanning...";
+            badgeEl.style.color = "var(--amber)";
+
+            const res = await fetch("/diagnose", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    service: document.getElementById("service").value,
+                    error_log: document.getElementById("error_log").value
+                })
+            });
+            const data = await res.json();
+
+            if (data.detail) {
+                statelessEl.textContent = data.detail;
+                memoryEl.textContent = data.detail;
+                return;
+            }
+
+            statelessEl.innerHTML = marked.parse(data.stateless_answer || "");
+            memoryEl.innerHTML = marked.parse(data.memory_answer || "");
+            document.getElementById("raw_memory").textContent = data.recalled_memory || "";
+            const banner = document.getElementById("match_banner");
+            const pills = document.getElementById("evidence_pills");
+            banner.style.display = "block";
+            if (data.has_match) {
+                banner.style.background = "rgba(16,185,129,0.14)";
+                banner.style.border = "1px solid rgba(16,185,129,0.45)";
+                banner.style.color = "#6ee7b7";
+                banner.textContent = `✓ ${data.confidence} — Historical context applied & failed fixes blocked`;
+            } else {
+                banner.style.background = "rgba(245,158,11,0.14)";
+                banner.style.border = "1px solid rgba(245,158,11,0.45)";
+                banner.style.color = "#fcd34d";
+                banner.textContent = `⚠ No prior post-mortem matched. Save this resolution below to teach Hindsight.`;
+                y
+            }
+            const ids = (data.recalled_memory || "").match(/INC-\d{4}-\d{3}/g) || [];
+            const uniqueIds = [...new Set(ids)];
+            pills.innerHTML = uniqueIds.map(id =>
+                `<span style="background:#1e293b; border:1px solid #334155; color:#38bdf8; padding:3px 8px; border-radius:999px; font-size:11px; font-family:monospace;">${id}</span>`
+            ).join("");
+
+            badgeEl.textContent = data.confidence || "Verified Match";
+            badgeEl.style.color = data.has_match ? "var(--green)" : "var(--amber)";
+            // --- AUTO-FILL THE BOTTOM "TEACH OUTAGERECALL" FORM ---
+            const serviceVal = document.getElementById("service").value.trim();
+            const errorVal = document.getElementById("error_log").value.trim();
+            const memText = document.getElementById("memory").innerText || "";
+
+            // 1. Auto-generate a fresh Incident ID (or reuse the matched one)
+            const matchedId = (data.recalled_memory || "").match(/INC-\d{4}-\d{3}/);
+            const randomNum = Math.floor(200 + Math.random() * 799);
+            document.getElementById("fb_id").value =
+                data.has_match && matchedId ? matchedId[0] : `INC-2026-${randomNum}`;
+
+            // 2. Auto-fill Service & Symptom from the top alert box
+            document.getElementById("fb_service").value = serviceVal;
+            document.getElementById("fb_symptom").value = errorVal;
+
+            // 3. Auto-extract "Failed Fix" from the "What NOT to do" section if present
+            const notDoMatch = memText.match(/What\s+NOT\s+to\s+do[\s\S]*?(?=\n\d*\.?\s*Winning|Winning Fix|Quick Verification|Verification|$)/i);
+            const failedLine = notDoMatch
+                ? notDoMatch[0]
+                    .replace(/What\s+NOT\s+to\s+do/i, "")
+                    .replace(/\s+/g, " ")
+                    .trim()
+                    .slice(0, 180)
+                : "Blindly restarting or scaling without checking the root cause";
+            document.getElementById("fb_failed").value = failedLine;
+
+            // 4. Auto-extract "Winning Fix" from the runbook section if present
+            const winMatch = memText.match(/(?:Winning Fix|General Azure SRE Guidance)[\s\S]*?(?=Verification|Quick Verification|Apply the steps|$)/i);
+            const winLine = winMatch
+                ? winMatch[0]
+                    .replace(/Winning Fix(?:\s*[-–]\s*Runbook)?/i, "")
+                    .replace(/\s+/g, " ")
+                    .trim()
+                    .slice(0, 220)
+                : "Review the runbook steps above and apply the targeted mitigation";
+            document.getElementById("fb_winning").value = winLine;
+
+            // Optional subtle highlight so you can see it auto-updated
+            const fbStatus = document.getElementById("fb_status");
+            fbStatus.textContent = "Auto-filled from diagnosis above — review & click Save!";
+            fbStatus.style.color = "var(--amber)";
+        }
+
+        function copyRunbook() {
+            const text = document.getElementById("memory").innerText;
+            navigator.clipboard.writeText(text);
+            const btn = document.querySelector(".copy-btn");
+            btn.textContent = "Copied!";
+            setTimeout(() => btn.textContent = "Copy Runbook", 1500);
+        }
+
+        async function saveFeedback() {
+            const btn = document.querySelector("button.save");
+            const status = document.getElementById("fb_status");
+            btn.disabled = true;
+            status.textContent = "Saving...";
+            const res = await fetch("/feedback", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    incident_id: document.getElementById("fb_id").value,
+                    service: document.getElementById("fb_service").value,
+                    symptom: document.getElementById("fb_symptom").value,
+                    failed_fix: document.getElementById("fb_failed").value,
+                    winning_fix: document.getElementById("fb_winning").value
+                })
+            });
+            const data = await res.json();
+            status.textContent = data.message || data.detail;
+            if (res.ok) {
+                incidentCount += 1;
+                document.getElementById("m_count").textContent = `${incidentCount} Azure Post-Mortems`;
+            }
+            setTimeout(() => { btn.disabled = false; }, 1200);
+        }
+    </script>
+</body>
+
+</html>
